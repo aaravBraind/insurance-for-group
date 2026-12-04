@@ -28,6 +28,7 @@ export function useLeads(dateRange: DateRange | null) {
 export function useCreateLead() {
   const queryClient = useQueryClient()
   return useMutation({
+    mutationKey: ['create-lead'],
     mutationFn: async ({
       contact_id,
       status,
@@ -82,6 +83,7 @@ export function useLeadById(leadId: string | null) {
 export function useUpdateLeadStatus() {
   const queryClient = useQueryClient()
   return useMutation({
+    mutationKey: ['update-lead-status'],
     mutationFn: async ({ leadId, status }: { leadId: string; status: string }) => {
       const { error } = await supabase.from('leads').update({ status }).eq('id', leadId)
       if (error) throw error

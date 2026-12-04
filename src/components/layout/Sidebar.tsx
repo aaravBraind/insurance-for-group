@@ -1,7 +1,9 @@
+import { Fragment } from 'react'
 import type { TabId } from '../../lib/types'
 import { supabase } from '../../lib/supabase'
 import { useGapCards } from '../../hooks/useKnowledgeGaps'
 import { useCcBookings, ccNeedsAttention } from '../../hooks/useConflictCover'
+import { useRaiseRequest } from '../../hooks/useRaiseRequest'
 import logo from '../../assets/logo.jpg'
 
 interface SidebarProps {
@@ -24,6 +26,7 @@ export function Sidebar({ activeTab, onTabChange }: SidebarProps) {
   const gapsTodo = gapCards.filter(c => c.board_status === 'todo').length
   const { data: ccBookings = [] } = useCcBookings()
   const ccAttention = ccBookings.filter(ccNeedsAttention).length
+  const { openRaiseRequest } = useRaiseRequest()
 
   return (
     <aside className="sidebar">
@@ -37,15 +40,21 @@ export function Sidebar({ activeTab, onTabChange }: SidebarProps) {
       </div>
       <div className="brand-sub">Powered by Ivy</div>
       {navItems.map(item => (
-        <button
-          key={item.id}
-          className={`nav-btn${activeTab === item.id ? ' active' : ''}`}
-          onClick={() => onTabChange(item.id)}
-        >
-          <i className={`fas ${item.icon}`}></i> {item.label}
-          {item.id === 'knowledge' && gapsTodo > 0 && <span className="nav-badge">{gapsTodo}</span>}
-          {item.id === 'conflict-cover' && ccAttention > 0 && <span className="nav-badge">{ccAttention}</span>}
-        </button>
+        <Fragment key={item.id}>
+          {item.id === 'settings' && (
+            <button className="nav-btn" onClick={openRaiseRequest}>
+              <i className="fas fa-life-ring"></i> Raise a request
+            </button>
+          )}
+          <button
+            className={`nav-btn${activeTab === item.id ? ' active' : ''}`}
+            onClick={() => onTabChange(item.id)}
+          >
+            <i className={`fas ${item.icon}`}></i> {item.label}
+            {item.id === 'knowledge' && gapsTodo > 0 && <span className="nav-badge">{gapsTodo}</span>}
+            {item.id === 'conflict-cover' && ccAttention > 0 && <span className="nav-badge">{ccAttention}</span>}
+          </button>
+        </Fragment>
       ))}
       <button
         className="nav-btn"

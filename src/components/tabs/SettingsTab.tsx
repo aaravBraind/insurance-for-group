@@ -1,4 +1,44 @@
-export function SettingsTab() {
+import type { Session } from '@supabase/supabase-js'
+import type { PageRef, SettingsSection } from '../../lib/pageMeta'
+import { RequestsCard } from '../settings/RequestsCard'
+
+interface SettingsTabProps {
+  section: SettingsSection
+  onSectionChange: (s: SettingsSection) => void
+  session: Session
+  onNavigate: (page: PageRef) => void
+}
+
+const SECTIONS: { id: SettingsSection; label: string; icon: string }[] = [
+  { id: 'account', label: 'Account', icon: 'fa-user' },
+  { id: 'requests', label: 'Requests', icon: 'fa-inbox' },
+]
+
+export function SettingsTab({ section, onSectionChange, session, onNavigate }: SettingsTabProps) {
+  return (
+    <>
+      <div className="camp-tabs">
+        {SECTIONS.map(s => (
+          <button
+            key={s.id}
+            type="button"
+            className={`camp-tab${section === s.id ? ' active' : ''}`}
+            onClick={() => onSectionChange(s.id)}
+          >
+            <i className={`fas ${s.icon}`} style={{ marginRight: '6px' }}></i>{s.label}
+          </button>
+        ))}
+      </div>
+      {section === 'requests' ? (
+        <RequestsCard session={session} onNavigate={onNavigate} />
+      ) : (
+        <AccountSettings />
+      )}
+    </>
+  )
+}
+
+function AccountSettings() {
   return (
     <>
       <h3 style={{ fontSize: '16px', fontWeight: 700, marginBottom: '16px' }}>Account Settings</h3>

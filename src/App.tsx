@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Sidebar } from './components/layout/Sidebar'
 import { Header } from './components/layout/Header'
 import { DetailPanel } from './components/layout/DetailPanel'
@@ -11,13 +11,21 @@ import { KnowledgeGapsTab } from './components/tabs/KnowledgeGapsTab'
 import { ConflictCoverTab } from './components/tabs/ConflictCoverTab'
 import { SettingsTab } from './components/tabs/SettingsTab'
 import { LoginPage } from './components/auth/LoginPage'
+import { RaiseRequestProvider } from './components/layout/RaiseRequestPanel'
 import { LoadingSpinner } from './components/shared/LoadingSpinner'
 import { useAuth } from './hooks/useAuth'
 import { useStatuses } from './hooks/useStatuses'
 import { useLeadById } from './hooks/useLeads'
+import type { Session } from '@supabase/supabase-js'
 import type { TabId, LeadWithContact, DateRange } from './lib/types'
+import { pageFromSearch, type PageRef, type SettingsSection } from './lib/pageMeta'
+import { reportDataError } from './lib/sentry'
 
-const queryClient = new QueryClient()
+// Every failed load or save reaches Sentry (once, after react-query's retries).
+const queryClient = new QueryClient({
+  queryCache: new QueryCache({ onError: (error, query) => reportDataError('query', query.queryKey, error) }),
+  mutationCache: new MutationCache({ onError: (error, _v, _c, mutation) => reportDataError('mutation', mutation.options.mutationKey, error) }),
+})
 
 function todayISO() {
   return new Date().toISOString().split('T')[0]
@@ -29,16 +37,13 @@ function daysAgoISO(n: number) {
   return d.toISOString().split('T')[0]
 }
 
-const TAB_IDS: TabId[] = ['dashboard', 'leads', 'conversations', 'contacts', 'knowledge', 'conflict-cover', 'settings']
+// Lets emails and Slack link to a page, e.g. Martin's weekly nudge opens
+// ?tab=knowledge, a request's "Where" opens ?tab=settings&section=requests.
+const INITIAL_PAGE = pageFromSearch(window.location.search)
 
-// Lets emails deep-link to a tab, e.g. Martin's weekly nudge opens ?tab=knowledge.
-function initialTab(): TabId {
-  const tab = new URLSearchParams(window.location.search).get('tab') as TabId | null
-  return tab && TAB_IDS.includes(tab) ? tab : 'dashboard'
-}
-
-function AppInner() {
-  const [activeTab, setActiveTab] = useState<TabId>(initialTab)
+function AppInner({ session }: { session: Session }) {
+  const [activeTab, setActiveTab] = useState<TabId>(INITIAL_PAGE.tab)
+  const [settingsSection, setSettingsSection] = useState<SettingsSection>(INITIAL_PAGE.section)
   const [selectedLead, setSelectedLead] = useState<LeadWithContact | null>(null)
   const [autoOpenSession, setAutoOpenSession] = useState<string | null>(null)
   const [openLeadId, setOpenLeadId] = useState<string | null>(null)
@@ -58,6 +63,12 @@ function AppInner() {
     }
   }, [leadByIdData, openLeadId])
 
+  function navigate(page: PageRef) {
+    setSelectedLead(null)
+    setActiveTab(page.tab)
+    setSettingsSection(page.section)
+  }
+
   function handleViewConversation(sessionId: string) {
     setSelectedLead(null)
     setActiveTab('conversations')
@@ -65,6 +76,7 @@ function AppInner() {
   }
 
   return (
+    <RaiseRequestProvider page={{ tab: activeTab, section: settingsSection }} session={session}>
     <div className="container">
       <Sidebar activeTab={activeTab} onTabChange={setActiveTab} />
       <div className="main-content">
@@ -91,7 +103,14 @@ function AppInner() {
           {activeTab === 'contacts' && <ContactsTab dateRange={dateRange} />}
           {activeTab === 'knowledge' && <KnowledgeGapsTab />}
           {activeTab === 'conflict-cover' && <ConflictCoverTab />}
-          {activeTab === 'settings' && <SettingsTab />}
+          {activeTab === 'settings' && (
+            <SettingsTab
+              section={settingsSection}
+              onSectionChange={setSettingsSection}
+              session={session}
+              onNavigate={navigate}
+            />
+          )}
         </div>
       </div>
 
@@ -104,6 +123,7 @@ function AppInner() {
         />
       )}
     </div>
+    </RaiseRequestProvider>
   )
 }
 
@@ -111,7 +131,7 @@ function AuthWrapper() {
   const session = useAuth()
   if (session === undefined) return <LoadingSpinner />
   if (session === null) return <LoginPage />
-  return <AppInner />
+  return <AppInner session={session} />
 }
 
 export default function App() {

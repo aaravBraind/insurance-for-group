@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { supabase } from '../../lib/supabase'
 import ivyAvatar from '../../assets/ivy.webp'
+import { reportDataError } from '../../lib/sentry'
 
 interface DemoAnswers {
   name?: string
@@ -184,6 +185,7 @@ export function DemoModal({ onClose }: DemoModalProps) {
       }
     } catch (e) {
       console.error('Demo insert failed:', e)
+      reportDataError('mutation', ['demo-lead'], e)
       alert('Could not save demo lead — check the console for details.')
     }
     onClose()

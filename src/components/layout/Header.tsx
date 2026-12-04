@@ -1,16 +1,8 @@
 import { useState, useRef, useEffect } from 'react'
 import type { TabId, DateRange } from '../../lib/types'
 import { AlertsPanel } from './AlertsPanel'
-
-const TAB_TITLES: Record<TabId, string> = {
-  dashboard: 'Dashboard',
-  leads: 'Leads Pipeline',
-  conversations: 'Conversations',
-  contacts: 'Contacts',
-  knowledge: 'Knowledge Gaps',
-  'conflict-cover': 'Conflict Cover',
-  settings: 'Settings',
-}
+import { TAB_TITLES } from '../../lib/pageMeta'
+import { useRaiseRequest } from '../../hooks/useRaiseRequest'
 
 function formatDate(iso: string) {
   const [year, month, day] = iso.split('-').map(Number)
@@ -29,6 +21,7 @@ export function Header({ activeTab, dateRange, onDateRangeChange, onOpenLeadById
   const [pickerOpen, setPickerOpen] = useState(false)
   const [draft, setDraft] = useState<DateRange>(dateRange)
   const popoverRef = useRef<HTMLDivElement>(null)
+  const { openRaiseRequest } = useRaiseRequest()
 
   useEffect(() => {
     if (!pickerOpen) return
@@ -128,6 +121,10 @@ export function Header({ activeTab, dateRange, onDateRangeChange, onOpenLeadById
             </div>
           )}
         </div>
+
+        <button type="button" className="rr-header-btn" onClick={openRaiseRequest} title="Report a problem or suggest a change to the Braind team">
+          <i className="fas fa-life-ring"></i> Raise a request
+        </button>
 
         <AlertsPanel onOpenLead={onOpenLeadById} />
         <div className="user-info">
