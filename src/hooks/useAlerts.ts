@@ -22,6 +22,7 @@ export function useAlerts(opts: { unreadOnly?: boolean } = {}) {
 export function useMarkAlertRead() {
   const queryClient = useQueryClient()
   return useMutation({
+    mutationKey: ['mark-alert-read'],
     mutationFn: async (id: number) => {
       const { error } = await supabase
         .from('dashboard_alerts')
@@ -38,6 +39,7 @@ export function useMarkAlertRead() {
 export function useMarkAllAlertsRead() {
   const queryClient = useQueryClient()
   return useMutation({
+    mutationKey: ['mark-all-alerts-read'],
     mutationFn: async () => {
       const { error } = await supabase
         .from('dashboard_alerts')

@@ -41,6 +41,7 @@ export function useGapCardAsks(cardId: number | null) {
 export function useResolveGapCard() {
   const queryClient = useQueryClient()
   return useMutation({
+    mutationKey: ['resolve-gap-card'],
     mutationFn: async ({ id, status, answer }: { id: number; status: GapBoardStatus; answer?: string | null }) => {
       const { data: { session } } = await supabase.auth.getSession()
       const reopening = status === 'todo'

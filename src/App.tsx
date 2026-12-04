@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Sidebar } from './components/layout/Sidebar'
 import { Header } from './components/layout/Header'
 import { DetailPanel } from './components/layout/DetailPanel'
@@ -16,8 +16,13 @@ import { useAuth } from './hooks/useAuth'
 import { useStatuses } from './hooks/useStatuses'
 import { useLeadById } from './hooks/useLeads'
 import type { TabId, LeadWithContact, DateRange } from './lib/types'
+import { reportDataError } from './lib/sentry'
 
-const queryClient = new QueryClient()
+// Every failed load or save reaches Sentry (once, after react-query's retries).
+const queryClient = new QueryClient({
+  queryCache: new QueryCache({ onError: (error, query) => reportDataError('query', query.queryKey, error) }),
+  mutationCache: new MutationCache({ onError: (error, _v, _c, mutation) => reportDataError('mutation', mutation.options.mutationKey, error) }),
+})
 
 function todayISO() {
   return new Date().toISOString().split('T')[0]
