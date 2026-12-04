@@ -27,6 +27,8 @@ const QUERY_LABEL: Record<string, string> = {
   cc_bookings: 'Conflict Cover bookings',
   cc_events: 'Conflict Cover timeline',
   cc_next_of_kin: 'Conflict Cover next of kin',
+  support_requests: 'Requests (Settings)',
+  is_admin: 'Admin check',
 }
 
 const MUTATION_LABEL: Record<string, string> = {
