@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { supabase } from '../../lib/supabase'
+import { signIn } from '../../lib/auth'
 import logo from '../../assets/logo.jpg'
 
 export function LoginPage() {
@@ -12,8 +12,11 @@ export function LoginPage() {
     e.preventDefault()
     setError('')
     setLoading(true)
-    const { error: authError } = await supabase.auth.signInWithPassword({ email, password })
-    if (authError) setError('Invalid email or password')
+    try {
+      await signIn(email, password)
+    } catch {
+      setError('Invalid email or password')
+    }
     setLoading(false)
   }
 

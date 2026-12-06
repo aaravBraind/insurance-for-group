@@ -1,5 +1,5 @@
 import * as Sentry from '@sentry/react'
-import { supabase } from './supabase'
+import { onAuthChange } from './auth'
 
 // Not a secret: a DSN only lets a browser send events to this Sentry project.
 const DSN = 'https://bb3b2c5653dc7a2a0ab84d65afac47af@o4512259010658304.ingest.de.sentry.io/4512513601306704'
@@ -80,7 +80,7 @@ export function initSentry(): void {
     Sentry.setTag('host', window.location.host)
 
     // Signed-in staff email only, nothing else about the user.
-    supabase.auth.onAuthStateChange((_e, session) => {
+    onAuthChange(session => {
       const email = session?.user?.email ?? null
       Sentry.setUser(email ? { email } : null)
       Sentry.setTag('who', email ?? undefined)

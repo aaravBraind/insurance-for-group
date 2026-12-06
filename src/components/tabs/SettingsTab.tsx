@@ -1,4 +1,4 @@
-import type { Session } from '@supabase/supabase-js'
+import type { AuthSession as Session } from '../../lib/auth'
 import type { PageRef, SettingsSection } from '../../lib/pageMeta'
 import { RequestsCard } from '../settings/RequestsCard'
 

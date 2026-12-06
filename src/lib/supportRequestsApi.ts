@@ -1,4 +1,7 @@
 import { supabase } from './supabase'
+import { webhookAuthHeaders } from './auth'
+import { N8N_WEBHOOK_BASE } from './config'
+import { pollChanges } from './realtimePoll'
 import type { RequestForm, RequestStatus, SupportRequest } from './raiseRequest'
 
 /**
@@ -9,8 +12,9 @@ import type { RequestForm, RequestStatus, SupportRequest } from './raiseRequest'
  * screenshot bucket.
  *
  * The webhooks are open and their URLs ship in this bundle; what protects them
- * is the caller's own session token, which the workflows ask GoTrue to
- * validate (and is_admin(), for manage).
+ * is the caller's own Better Auth session token, which the workflows check with
+ * the auth server's get-session (and is_admin(), for manage). Since MIG-66 they
+ * run on our n8n (VITE_N8N_WEBHOOK_BASE), on the same paths.
  */
 
 export type SendResult = { ok: true; ticket: string } | { ok: false; error: string }
@@ -25,7 +29,6 @@ export interface RequestPage {
 const SEND_FAILED = "Couldn't send your request. Please try again; if it keeps failing, email the Braind team."
 const SAVE_FAILED = "Couldn't save that. Please try again."
 
-const WEBHOOK_BASE = 'https://braind.app.n8n.cloud/webhook/'
 const RAISE_WEBHOOK = 'ifg-raise-request'
 const MANAGE_WEBHOOK = 'ifg-manage-request'
 export const SCREENSHOT_BUCKET = 'request-screenshots'
@@ -41,14 +44,13 @@ async function callWorkflow(
   fallback: string,
   json: boolean,
 ): Promise<Record<string, unknown> & { ok: boolean; error: string }> {
-  const { data } = await supabase.auth.getSession()
-  const token = data.session?.access_token
-  if (!token) return { ok: false, error: 'Please sign in again.' }
+  const auth = webhookAuthHeaders()
+  if (!auth.Authorization) return { ok: false, error: 'Please sign in again.' }
   let res: Response
   try {
-    res = await fetch(WEBHOOK_BASE + path, {
+    res = await fetch(`${N8N_WEBHOOK_BASE}/${path}`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${token}`, ...(json ? { 'Content-Type': 'application/json' } : {}) },
+      headers: { ...auth, ...(json ? { 'Content-Type': 'application/json' } : {}) },
       body,
     })
   } catch {
@@ -96,7 +98,10 @@ export async function manageRequest(
   return { ok: false, error: r.error }
 }
 
-/** Signed links to a ticket's screenshots, for an hour. Admins only (storage policy). */
+/**
+ * Signed links to a ticket's screenshots, for an hour. Admins only (is_admin()).
+ * Served by the data API's /storage/v1 (S3 behind a Supabase-Storage-compatible route), so this call is unchanged.
+ */
 export async function screenshotUrls(paths: string[]): Promise<string[]> {
   if (!paths.length) return []
   const { data } = await supabase.storage.from(SCREENSHOT_BUCKET).createSignedUrls(paths, 3600)
@@ -122,25 +127,27 @@ export async function fetchIsAdmin(): Promise<boolean> {
 }
 
 /**
- * Live changes to support_requests: a change by another admin (or the
- * workflow saving a ticket's Slack link) shows on an open Requests page
- * without a reload. Realtime keeps row security.
+ * Changes to support_requests: a change by another admin (or the workflow
+ * saving a ticket's Slack link) shows on an open Requests page without a
+ * reload. Polled every 15 s (our data API has no realtime); the poll reads
+ * through row security like any other call.
  */
 export function subscribeToSupportRequests(
   onChange: (change: { type: 'upsert'; row: SupportRequest } | { type: 'delete'; id: number }) => void,
 ): () => void {
-  const channel = supabase
-    .channel('support-requests')
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'support_requests' }, payload => {
-      if (payload.eventType === 'DELETE') {
-        const id = (payload.old as Partial<SupportRequest>).id
-        if (typeof id === 'number') onChange({ type: 'delete', id })
-        return
+  const poll = pollChanges<SupportRequest>({
+    intervalMs: 15_000,
+    fetchRows: fetchSupportRequests,
+    onChanges: changes => {
+      for (const c of changes) {
+        if (c.eventType === 'DELETE') {
+          const id = c.old.id
+          if (typeof id === 'number') onChange({ type: 'delete', id })
+        } else {
+          onChange({ type: 'upsert', row: c.new as unknown as SupportRequest })
+        }
       }
-      onChange({ type: 'upsert', row: payload.new as SupportRequest })
-    })
-    .subscribe()
-  return () => {
-    supabase.removeChannel(channel)
-  }
+    },
+  })
+  return () => poll.unsubscribe()
 }
