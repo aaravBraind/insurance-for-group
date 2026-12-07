@@ -1,15 +1,15 @@
 import { useState, useEffect } from 'react'
-import type { Session } from '@supabase/supabase-js'
-import { supabase } from '../lib/supabase'
+import { getSession, onAuthChange, type AuthSession } from '../lib/auth'
 
 export function useAuth() {
-  const [session, setSession] = useState<Session | null | undefined>(undefined)
+  const [session, setSession] = useState<AuthSession | null | undefined>(undefined)
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => setSession(data.session))
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, s) => setSession(s))
-    return () => subscription.unsubscribe()
+    let live = true
+    getSession().then(s => { if (live) setSession(s) }).catch(() => { if (live) setSession(null) })
+    const stop = onAuthChange(s => setSession(s))
+    return () => { live = false; stop() }
   }, [])
 
-  return session // undefined = checking, null = logged out, Session = logged in
+  return session // undefined = checking, null = logged out, AuthSession = logged in
 }

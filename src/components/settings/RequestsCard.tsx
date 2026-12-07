@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import type { Session } from '@supabase/supabase-js'
+import type { AuthSession as Session } from '../../lib/auth'
 import { useIsAdmin, useSupportRequests } from '../../hooks/useSupportRequests'
 import { pageFromSearch, type PageRef } from '../../lib/pageMeta'
 import {

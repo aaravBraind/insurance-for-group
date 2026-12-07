@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { supabase } from '../lib/supabase'
+import { selectIn } from '../lib/selectIn'
 import type {
   Conversation,
   ConversationChannel,
@@ -56,15 +57,14 @@ export function useConversations(dateRange: DateRange | null) {
       const sessionIds = latestPerSession.map(c => c.session_id)
 
       // Pull sessions for those session_ids
-      const { data: sessions, error: sessError } = await supabase
-        .from('sessions')
-        .select('session_id, lead_id')
-        .in('session_id', sessionIds)
-      if (sessError) throw sessError
+      // In batches: a long id list in one URL is refused by the API's load balancer (see selectIn).
+      const sessions = await selectIn<{ session_id: string; lead_id: string | null }>(sessionIds, chunk =>
+        supabase.from('sessions').select('session_id, lead_id').in('session_id', chunk),
+      )
 
       const sessionToLeadId = new Map<string, string | null>()
       const leadIds: string[] = []
-      for (const s of sessions ?? []) {
+      for (const s of sessions) {
         sessionToLeadId.set(s.session_id, s.lead_id ?? null)
         if (s.lead_id) leadIds.push(s.lead_id)
       }
@@ -75,12 +75,10 @@ export function useConversations(dateRange: DateRange | null) {
         { lead: Pick<Lead, 'id' | 'status' | 'ai_score' | 'policy'>; contact: Contact | null }
       >()
       if (leadIds.length > 0) {
-        const { data: leads, error: leadsError } = await supabase
-          .from('leads')
-          .select('id, status, ai_score, policy, contact:contacts(*)')
-          .in('id', leadIds)
-        if (leadsError) throw leadsError
-        for (const l of (leads ?? []) as Array<
+        const leads = await selectIn<unknown>(leadIds, chunk =>
+          supabase.from('leads').select('id, status, ai_score, policy, contact:contacts(*)').in('id', chunk),
+        )
+        for (const l of leads as Array<
           Pick<Lead, 'id' | 'status' | 'ai_score' | 'policy'> & {
             contact: Contact | Contact[] | null
           }
@@ -141,17 +139,15 @@ export function useLeadSessions(leadId: string | null, leadSessionId: string | n
       if (sessionIds.size === 0) return []
 
       const ids = Array.from(sessionIds)
-      const { data: convs, error: convError } = await supabase
-        .from('conversations')
-        .select('session_id, channel, created_at')
-        .in('session_id', ids)
-      if (convError) throw convError
+      const convs = await selectIn<unknown>(ids, chunk =>
+        supabase.from('conversations').select('session_id, channel, created_at').in('session_id', chunk),
+      )
 
       const map = new Map<string, LeadSessionInfo>()
       for (const id of ids) {
         map.set(id, { session_id: id, channel: null, message_count: 0, last_message_at: null })
       }
-      for (const c of (convs ?? []) as Array<{ session_id: string; channel: LeadSessionInfo['channel']; created_at: string }>) {
+      for (const c of convs as Array<{ session_id: string; channel: LeadSessionInfo['channel']; created_at: string }>) {
         const cur = map.get(c.session_id)!
         cur.message_count += 1
         if (!cur.channel && c.channel) cur.channel = c.channel
@@ -185,14 +181,12 @@ export function useLeadChannelsMap() {
       }
       if (sessionIds.length === 0) return {}
 
-      const { data: convs, error: convErr } = await supabase
-        .from('conversations')
-        .select('session_id, channel')
-        .in('session_id', sessionIds)
-      if (convErr) throw convErr
+      const convs = await selectIn<unknown>(sessionIds, chunk =>
+        supabase.from('conversations').select('session_id, channel').in('session_id', chunk),
+      )
 
       const result: Record<string, Set<'website' | 'whatsapp' | 'email'>> = {}
-      for (const c of (convs ?? []) as Array<{ session_id: string; channel: 'website' | 'whatsapp' | 'email' | null }>) {
+      for (const c of convs as Array<{ session_id: string; channel: 'website' | 'whatsapp' | 'email' | null }>) {
         if (!c.channel) continue
         const leadId = sessionToLead.get(c.session_id)
         if (!leadId) continue

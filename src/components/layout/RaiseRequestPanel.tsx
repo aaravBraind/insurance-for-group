@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import type { Session } from '@supabase/supabase-js'
+import type { AuthSession as Session } from '../../lib/auth'
 import { RaiseRequestContext } from '../../hooks/useRaiseRequest'
 import { pageFor, type PageRef } from '../../lib/pageMeta'
 import {

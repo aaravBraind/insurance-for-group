@@ -1,6 +1,6 @@
 import { Fragment } from 'react'
 import type { TabId } from '../../lib/types'
-import { supabase } from '../../lib/supabase'
+import { signOut } from '../../lib/auth'
 import { useGapCards } from '../../hooks/useKnowledgeGaps'
 import { useCcBookings, ccNeedsAttention } from '../../hooks/useConflictCover'
 import { useRaiseRequest } from '../../hooks/useRaiseRequest'
@@ -58,7 +58,7 @@ export function Sidebar({ activeTab, onTabChange }: SidebarProps) {
       ))}
       <button
         className="nav-btn"
-        onClick={() => supabase.auth.signOut()}
+        onClick={() => void signOut()}
         style={{ marginTop: 'auto', color: '#ef4444' }}
       >
         <i className="fas fa-sign-out-alt"></i> Sign Out

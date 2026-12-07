@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '../lib/supabase'
+import { getSession } from '../lib/auth'
 import type { GapCard, GapCardAsk, GapBoardStatus } from '../lib/types'
 
 const CARDS_KEY = ['ivy_kb_gap_cards']
@@ -43,7 +44,7 @@ export function useResolveGapCard() {
   return useMutation({
     mutationKey: ['resolve-gap-card'],
     mutationFn: async ({ id, status, answer }: { id: number; status: GapBoardStatus; answer?: string | null }) => {
-      const { data: { session } } = await supabase.auth.getSession()
+      const session = await getSession()
       const reopening = status === 'todo'
       const { error } = await supabase
         .from('ivy_kb_gap_cards')
