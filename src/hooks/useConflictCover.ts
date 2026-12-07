@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { supabase } from '../lib/supabase'
+import { API_URL, N8N_WEBHOOK_BASE } from '../lib/config'
 import type { CcBooking, CcEvent, CcNextOfKin } from '../lib/types'
 
 // Conflict Cover is written by n8n (post-approve + scheduler). The tab polls
@@ -63,10 +64,10 @@ export function ccNeedsAttention(b: CcBooking): boolean {
   return b.status === 'ending'
 }
 
-// The PDF comes straight from the edge function. The HTML pages (cover card, next-of-kin form) are
-// served through the n8n "Traveller Pages" webhook, because Supabase's default domain returns function
-// HTML as plain text.
-export const DOCS_BASE = `${import.meta.env.VITE_SUPABASE_URL as string}/functions/v1/cc-docs`
-export const PAGE_BASE = 'https://braind.app.n8n.cloud/webhook/cc-page'
+// The PDF comes straight from cc-docs on the data API (<API_URL>/functions/v1/cc-docs, which replaced the
+// Supabase edge function). The HTML pages (cover card, next-of-kin form) go through the n8n "Traveller Pages"
+// webhook, as before, so the links the travellers already have keep the same shape.
+export const DOCS_BASE = `${API_URL}/functions/v1/cc-docs`
+export const PAGE_BASE = `${N8N_WEBHOOK_BASE}/cc-page`
 export const docLink = (b: CcBooking, view: 'cert' | 'pass' | 'nok') =>
   `${view === 'cert' ? DOCS_BASE : PAGE_BASE}?t=${b.doc_token}&view=${view}`
