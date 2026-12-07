@@ -85,6 +85,7 @@ function AppInner({ session }: { session: Session }) {
           dateRange={dateRange}
           onDateRangeChange={setDateRange}
           onOpenLeadById={setOpenLeadId}
+          session={session}
         />
         <div className="content">
           {activeTab === 'dashboard' && (

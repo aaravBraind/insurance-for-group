@@ -1,4 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
+import type { AuthSession } from '../../lib/auth'
+import { userDisplayName } from '../../lib/raiseRequest'
 import type { TabId, DateRange } from '../../lib/types'
 import { AlertsPanel } from './AlertsPanel'
 import { TAB_TITLES } from '../../lib/pageMeta'
@@ -15,9 +17,12 @@ interface HeaderProps {
   dateRange: DateRange
   onDateRangeChange: (r: DateRange) => void
   onOpenLeadById: (leadId: string) => void
+  session: AuthSession
 }
 
-export function Header({ activeTab, dateRange, onDateRangeChange, onOpenLeadById }: HeaderProps) {
+export function Header({ activeTab, dateRange, onDateRangeChange, onOpenLeadById, session }: HeaderProps) {
+  const displayName = userDisplayName(session.user) || session.user.email
+  const initials = displayName.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('') || '?'
   const [pickerOpen, setPickerOpen] = useState(false)
   const [draft, setDraft] = useState<DateRange>(dateRange)
   const popoverRef = useRef<HTMLDivElement>(null)
@@ -128,8 +133,8 @@ export function Header({ activeTab, dateRange, onDateRangeChange, onOpenLeadById
 
         <AlertsPanel onOpenLead={onOpenLeadById} />
         <div className="user-info">
-          <div className="user-avatar">HG</div>
-          <span style={{ fontSize: '13px', fontWeight: 600 }}>Hugh</span>
+          <div className="user-avatar">{initials}</div>
+          <span style={{ fontSize: '13px', fontWeight: 600 }}>{displayName}</span>
         </div>
       </div>
     </header>
